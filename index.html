@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自然系抽籤系統 | Natural Sortition</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        heading: ['"Fraunces"', 'serif'],
+                        body: ['"Nunito"', 'sans-serif'],
+                    },
+                    colors: {
+                        background: '#FDFCF8',
+                        foreground: '#2C2C24',
+                        primary: {
+                            DEFAULT: '#5D7052',
+                            foreground: '#F3F4F1',
+                        },
+                        secondary: {
+                            DEFAULT: '#C18C5D',
+                            foreground: '#FFFFFF',
+                        },
+                        accent: {
+                            DEFAULT: '#E6DCCD',
+                            foreground: '#4A4A40',
+                        },
+                        muted: {
+                            DEFAULT: '#F0EBE5',
+                            foreground: '#78786C',
+                        },
+                        border: '#DED8CF',
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(93, 112, 82, 0.15)',
+                        'float': '0 10px 40px -10px rgba(193, 140, 93, 0.2)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Nunito:wght@400;600;700&family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- GSAP & Anime.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    
+    <!-- Iconify -->
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+    
+    <style>
+        body {
+            background-color: theme('colors.background');
+            color: theme('colors.foreground');
+            font-family: 'Nunito', 'Noto Sans TC', sans-serif;
+            overflow-x: hidden;
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        h1, h2, h3, h4, h5, h6, .font-heading {
+            font-family: 'Fraunces', 'Noto Serif TC', serif !important;
+        }
+
+        /* Textures & Ambient Backgrounds */
+        .grain-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9998;
+            pointer-events: none;
+            opacity: 0.04;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            mix-blend-mode: multiply;
+        }
+
+        .ambient-blob {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.4;
+            z-index: -1;
+            pointer-events: none;
+            animation: float 20s ease-in-out infinite alternate;
+        }
+        .blob-1 { top: -10%; left: -10%; width: 50vw; height: 50vw; background-color: theme('colors.accent.DEFAULT'); }
+        .blob-2 { bottom: -20%; right: -10%; width: 60vw; height: 60vw; background-color: theme('colors.muted.DEFAULT'); animation-delay: -10s; }
+        .blob-3 { top: 40%; left: 60%; width: 40vw; height: 40vw; background-color: rgba(193, 140, 93, 0.15); animation-delay: -5s; }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(3%, 5%) scale(1.05); }
+        }
+
+        /* Organic Components */
+        .card-stone {
+            background-color: #FEFEFA;
+            border: 1px solid rgba(222, 216, 207, 0.5);
+            border-radius: 2rem 3rem 2.5rem 2rem;
+            box-shadow: theme('boxShadow.soft');
+            transition: all 500ms ease;
+        }
+        .card-stone:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px -10px rgba(93,112,82,0.12);
+        }
+        
+        .card-stone-alt {
+            border-radius: 3rem 2rem 2rem 3.5rem;
+        }
+
+        /* Buttons & Inputs */
+        .btn-moss {
+            background-color: theme('colors.primary.DEFAULT');
+            color: theme('colors.primary.foreground');
+            border-radius: 9999px;
+            box-shadow: theme('boxShadow.soft');
+            transition: all 300ms ease;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-moss:hover:not(:disabled) {
+            transform: scale(1.03);
+            box-shadow: 0 6px 24px -4px rgba(93,112,82,0.25);
+        }
+        .btn-moss:active:not(:disabled) { transform: scale(0.97); }
+        
+        .btn-ghost {
+            background-color: transparent;
+            color: theme('colors.primary.DEFAULT');
+            border-radius: 9999px;
+            font-weight: 600;
+            transition: all 300ms ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-ghost:hover {
+            background-color: rgba(93,112,82,0.1);
+            transform: scale(1.02);
+        }
+
+        .input-pill {
+            background-color: rgba(255, 255, 255, 0.5);
+            border: 1px solid theme('colors.border');
+            color: theme('colors.foreground');
+            border-radius: 9999px;
+            transition: all 300ms ease;
+            width: 100%;
+        }
+        .input-pill:focus {
+            outline: none;
+            background-color: #FFFFFF;
+            border-color: transparent;
+            box-shadow: 0 0 0 2px rgba(93, 112, 82, 0.3);
+        }
+
+        /* Text Area (For Paste) */
+        .input-area {
+            background-color: rgba(255, 255, 255, 0.5);
+            border: 1px solid theme('colors.border');
+            color: theme('colors.foreground');
+            border-radius: 1.5rem;
+            transition: all 300ms ease;
+            width: 100%;
+        }
+        .input-area:focus {
+            outline: none;
+            background-color: #FFFFFF;
+            border-color: transparent;
+            box-shadow: 0 0 0 2px rgba(93, 112, 82, 0.3);
+        }
+
+        /* Decorative */
+        .blob-icon {
+            border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%;
+            background-color: rgba(93, 112, 82, 0.1);
+            transition: all 500ms ease;
+        }
+        .group:hover .blob-icon {
+            background-color: theme('colors.primary.DEFAULT');
+            color: theme('colors.primary.foreground');
+            border-radius: 50% 40% 30% 60% / 50% 60% 40% 50%;
+        }
+
+        .winner-blob {
+            border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
+            background-color: theme('colors.secondary.DEFAULT');
+            color: white;
+            box-shadow: theme('boxShadow.float');
+        }
+
+        .curved-divider {
+            height: 20px;
+            background-image: url("data:image/svg+xml,%3Csvg width='100%25' height='20' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0,10 Q25,20 50,10 T100,10 T150,10 T200,10' fill='none' stroke='%23DED8CF' stroke-width='1.5' stroke-dasharray='4 4'/%3E%3C/svg%3E");
+            opacity: 0.6;
+        }
+
+        /* Utilities */
+        .phase-container { display: none; }
+        .phase-container.active { display: block; }
+        .hidden-force { display: none !important; }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: theme('colors.border'); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: theme('colors.muted.foreground'); }
+        
+        .fade-up-target { opacity: 0; transform: translateY(20px); }
+    </style>
+</head>
+<body class="selection:bg-primary/20 selection:text-foreground">
+
+    <!-- Overlays -->
+    <div class="grain-overlay"></div>
+    <div class="ambient-blob blob-1"></div>
+    <div class="ambient-blob blob-2"></div>
+    <div class="ambient-blob blob-3"></div>
+
+    <!-- Main Content -->
+    <main class="relative z-20 min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 py-20 md:py-32">
+        
+        <!-- Header -->
+        <header class="text-center mb-12 fade-up-target w-full max-w-4xl relative">
+            <h1 class="text-5xl md:text-7xl font-heading font-semibold text-foreground mb-6 leading-tight">
+                自然系抽籤系統
+            </h1>
+            <div class="curved-divider w-full max-w-xs mx-auto mb-6"></div>
+            <p class="text-muted-foreground font-body text-lg md:text-xl max-w-2xl mx-auto leading-relaxed">
+                一個柔和、有機的演算流程，在萬物中尋找自然的平衡。
+            </p>
+        </header>
+
+        <!-- Error Toast -->
+        <div id="error-box" class="hidden-force fixed top-8 left-1/2 transform -translate-x-1/2 card-stone !border-[#A85448]/30 py-3 px-8 z-50 flex items-center gap-4 shadow-float">
+            <iconify-icon icon="lucide:leaf" class="text-[#A85448] text-xl"></iconify-icon>
+            <span id="error-msg" class="font-body font-semibold text-foreground"></span>
+        </div>
+
+        <!-- ================= PHASE 1: INITIALIZATION ================= -->
+        <div id="phase-init" class="phase-container active w-full max-w-md fade-up-target">
+            <div class="card-stone p-8 md:p-10 text-center relative overflow-hidden">
+                
+                <div class="mb-6 flex justify-center">
+                    <div class="w-16 h-16 blob-icon flex items-center justify-center text-primary group">
+                        <iconify-icon icon="lucide:sprout" class="text-2xl transition-colors"></iconify-icon>
+                    </div>
+                </div>
+
+                <h3 class="text-3xl font-heading text-foreground mb-8">匯集元素</h3>
+                
+                <!-- Option A: Paste Input or File Upload -->
+                <div class="mb-8 relative text-left">
+                    <label class="block text-muted-foreground font-body font-bold text-sm mb-3 pl-4">
+                        大量匯入名單 (直接貼上或上傳檔案)
+                    </label>
+                    <textarea id="paste-area" class="input-area h-32 py-4 px-6 mb-3 font-body text-base resize-none" placeholder="直接貼上名單（一行一個名字）..."></textarea>
+                    
+                    <div class="flex gap-3">
+                        <input type="file" id="file-upload" accept=".txt,.csv" class="hidden" onchange="handleFileUpload(event)">
+                        <label for="file-upload" class="btn-ghost shrink-0 h-14 px-5 font-body text-base border border-border/50 hover:border-primary/30 cursor-pointer">
+                            <iconify-icon icon="lucide:upload-cloud" width="20"></iconify-icon> 上傳
+                        </label>
+                        <button onclick="handlePasteInput()" class="btn-moss w-full h-14 px-6 font-body text-lg">
+                            匯入名單 <iconify-icon icon="lucide:arrow-right" width="20"></iconify-icon>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-center gap-4 mb-8">
+                    <div class="h-px bg-border flex-1"></div>
+                    <span class="text-muted-foreground text-sm font-body font-bold">或者</span>
+                    <div class="h-px bg-border flex-1"></div>
+                </div>
+                
+                <!-- Option B: Manual Count -->
+                <div class="mb-6 text-left">
+                    <label class="block text-muted-foreground font-body font-bold text-sm mb-3 pl-4" for="participant-count">
+                        手動輸入參與人數
+                    </label>
+                    <div class="flex gap-3">
+                        <input class="input-pill h-14 px-6 text-xl text-center font-body font-semibold" id="participant-count" type="number" min="2" value="10">
+                        <button onclick="setupManualCount()" class="btn-moss shrink-0 h-14 px-8 font-body text-lg">
+                            設定 <iconify-icon icon="lucide:arrow-right" width="20"></iconify-icon>
+                        </button>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+
+        <!-- ================= PHASE 2: REGISTRY ================= -->
+        <div id="phase-setup" class="phase-container w-full max-w-4xl">
+            <div class="card-stone card-stone-alt p-8 md:p-12 relative">
+                <div class="flex flex-col md:flex-row justify-between items-end mb-10 pb-8 border-b border-border/60">
+                    <div>
+                        <h3 class="text-3xl md:text-4xl font-heading text-foreground flex items-center gap-4">
+                            林間名冊
+                        </h3>
+                    </div>
+                    <span class="text-muted-foreground font-body text-sm mt-4 md:mt-0 bg-white/50 px-4 py-1.5 rounded-full">
+                        留空的欄位將如落葉般自然消散
+                    </span>
+                </div>
+                
+                <div id="participants-container" class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-6 mb-12 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
+                    <!-- JS Dynamically injects inputs here -->
+                </div>
+
+                <div class="text-center pt-4 border-t border-border/30">
+                    <button onclick="startSystem()" class="btn-moss h-14 px-12 font-body text-lg">
+                        <iconify-icon icon="lucide:wind" width="20"></iconify-icon>
+                        讓風決定 (開始演算)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= PHASE 3: SORTITION (Batch) ================= -->
+        <div id="phase-draw" class="phase-container w-full max-w-5xl text-center">
+            
+            <div class="mb-8">
+                <h3 class="text-4xl font-heading text-foreground mb-2">自然牽引進行中</h3>
+                <p class="text-muted-foreground font-body">宛如溪石沉入河床，萬物的順序將自然浮現。</p>
+            </div>
+
+            <div class="card-stone p-6 md:p-12 relative">
+                
+                <!-- Roster List (緊湊版) -->
+                <div id="all-drawers-container" class="flex flex-col gap-2 mb-8 max-h-[70vh] overflow-y-auto pr-3 custom-scrollbar">
+                    <!-- JS Dynamically injects drawing rows -->
+                </div>
+
+                <div class="flex justify-center gap-6 mt-4 border-t border-border/50 pt-6">
+                    <button id="btn-show-results" onclick="showResults()" class="hidden-force btn-ghost h-12 px-10 font-body text-base">
+                        查看最終平衡 <iconify-icon icon="lucide:eye" width="18"></iconify-icon>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= PHASE 4: THE LEDGER (Results) ================= -->
+        <div id="phase-result" class="phase-container w-full max-w-5xl">
+            
+            <div class="mb-12 text-center max-w-3xl mx-auto">
+                <h3 class="text-5xl font-heading text-foreground mb-6">自然和諧</h3>
+                <p class="font-body text-muted-foreground text-lg leading-relaxed px-4">
+                    塵埃落定。數字最小的石頭承受最重的牽引 (加權3倍)，自然引導出最終的排序。這是在隨機中誕生的和諧。
+                </p>
+            </div>
+
+            <div class="card-stone card-stone-alt p-6 md:p-10 relative overflow-hidden">
+                
+                <div class="overflow-x-auto mb-10">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="border-b border-border font-body font-bold text-sm text-muted-foreground">
+                            <tr>
+                                <th class="py-4 px-6 text-center">順序</th>
+                                <th class="py-4 px-6">姓名</th>
+                                <th class="py-4 px-6 text-center">溪石 I</th>
+                                <th class="py-4 px-6 text-center">溪石 II</th>
+                                <th class="py-4 px-6 text-center">溪石 III</th>
+                                <th class="py-4 px-6 text-center text-primary">最終平衡 (加權)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-body" class="divide-y divide-border/40 font-body">
+                            <!-- JS Dynamically injects result rows -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="text-center pt-6">
+                    <button onclick="resetSystem()" class="btn-ghost h-12 px-8 font-body font-semibold">
+                        <iconify-icon icon="lucide:rotate-cw" width="18"></iconify-icon> 重新開始
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // ==========================================
+        // Core Logic & State
+        // ==========================================
+        let players = [];
+        let isDrawing = false;
+        let totalCount = 10;
+
+        // ==========================================
+        // Animations & Transitions (GSAP)
+        // ==========================================
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            gsap.to('.fade-up-target', {
+                opacity: 1, 
+                y: 0, 
+                duration: 1.2, 
+                stagger: 0.15, 
+                ease: 'power2.out',
+                delay: 0.1
+            });
+        });
+
+        const switchPhase = (hideId, showId) => {
+            const hideEl = document.getElementById(hideId);
+            const showEl = document.getElementById(showId);
+
+            gsap.to(hideEl, {
+                opacity: 0, 
+                y: -10, 
+                duration: 0.4, 
+                ease: 'sine.inOut',
+                onComplete: () => {
+                    hideEl.classList.remove('active');
+                    showEl.classList.add('active');
+                    
+                    gsap.fromTo(showEl, 
+                        { opacity: 0, y: 20 },
+                        { opacity: 1, y: 0, duration: 0.7, ease: 'sine.out' }
+                    );
+                }
+            });
+        };
+
+        const showError = (msg) => {
+            const errBox = document.getElementById('error-box');
+            document.getElementById('error-msg').innerText = msg;
+            errBox.classList.remove('hidden-force');
+            
+            gsap.fromTo(errBox, 
+                { y: -20, opacity: 0 }, 
+                { y: 0, opacity: 1, duration: 0.5, ease: 'back.out(1.2)' }
+            );
+
+            setTimeout(() => {
+                gsap.to(errBox, { 
+                    y: -20, opacity: 0, duration: 0.4, ease: 'power2.in',
+                    onComplete: () => errBox.classList.add('hidden-force')
+                });
+            }, 4000);
+        };
+
+        // ==========================================
+        // System Workflows
+        // ==========================================
+
+        function setupManualCount() {
+            const countInput = document.getElementById('participant-count').value;
+            totalCount = parseInt(countInput);
+
+            if (isNaN(totalCount) || totalCount < 2) {
+                showError('大自然至少需要兩個元素才能找到平衡。');
+                return;
+            }
+            populateParticipants();
+            switchPhase('phase-init', 'phase-setup');
+        }
+
+        function handlePasteInput() {
+            const content = document.getElementById('paste-area').value;
+            const names = content.split(/\r?\n/).map(n => n.trim()).filter(n => n.length > 0);
+            
+            if (names.length < 2) {
+                showError('至少需要兩個有效名字才能找到平衡。');
+                return;
+            }
+            
+            totalCount = names.length;
+            populateParticipants(names);
+            switchPhase('phase-init', 'phase-setup');
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const content = e.target.result;
+                document.getElementById('paste-area').value = content;
+                handlePasteInput();
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function populateParticipants(prefilledNames = []) {
+            const container = document.getElementById('participants-container');
+            container.innerHTML = ''; 
+
+            for (let i = 0; i < totalCount; i++) {
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-4 focus-within:-translate-y-0.5 transition-transform duration-300 group';
+                
+                const defaultValue = prefilledNames[i] ? prefilledNames[i] : '';
+                
+                div.innerHTML = `
+                    <div class="w-10 h-10 shrink-0 rounded-[40%_60%_70%_30%_/_40%_50%_60%_50%] bg-muted text-muted-foreground flex items-center justify-center font-body font-bold text-sm transition-colors group-focus-within:bg-primary/20 group-focus-within:text-primary">
+                        ${i + 1}
+                    </div>
+                    <input type="text" class="w-full input-pill py-3 px-4 font-body font-semibold text-lg participant-input" placeholder="請輸入姓名..." value="${defaultValue}">
+                `;
+                container.appendChild(div);
+            }
+        }
+
+        function startSystem() {
+            const inputs = document.querySelectorAll('.participant-input');
+            players = [];
+            
+            inputs.forEach(input => {
+                const name = input.value.trim();
+                if (name !== '') {
+                    players.push({ name: name, n1: 0, n2: 0, n3: 0, avg: 0 });
+                }
+            });
+
+            if (players.length < 2) {
+                showError('名冊中至少需要保留兩個有效名字。');
+                return;
+            }
+
+            switchPhase('phase-setup', 'phase-draw');
+            setTimeout(() => { loadAllDrawers(); }, 500);
+        }
+
+        function loadAllDrawers() {
+            const container = document.getElementById('all-drawers-container');
+            container.innerHTML = ''; 
+
+            players.forEach((p, idx) => {
+                const row = document.createElement('div');
+                // 緊湊化設計：減少 padding, 修改 text size
+                row.className = 'flex flex-col md:flex-row items-center justify-between py-2 px-4 md:px-6 bg-white/40 rounded-2xl border border-transparent hover:border-border/50 hover:bg-white/60 transition-all duration-500 draw-row';
+                row.innerHTML = `
+                    <div class="font-heading font-semibold text-xl md:w-1/3 truncate text-center md:text-left text-foreground mb-2 md:mb-0 w-full">${p.name}</div>
+                    <div class="flex gap-4 md:gap-8 w-full md:w-2/3 justify-center md:justify-end font-body">
+                        <div class="text-center w-12">
+                            <div class="text-[10px] font-bold text-muted-foreground tracking-wide mb-0.5">石 I</div>
+                            <div class="text-xl text-foreground font-semibold draw-n1">--</div>
+                        </div>
+                        <div class="text-center w-12">
+                            <div class="text-[10px] font-bold text-muted-foreground tracking-wide mb-0.5">石 II</div>
+                            <div class="text-xl text-foreground font-semibold draw-n2">--</div>
+                        </div>
+                        <div class="text-center w-12">
+                            <div class="text-[10px] font-bold text-muted-foreground tracking-wide mb-0.5">石 III</div>
+                            <div class="text-xl text-foreground font-semibold draw-n3">--</div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+
+            gsap.fromTo('.draw-row', 
+                { opacity: 0, y: 15 }, 
+                { opacity: 1, y: 0, duration: 0.8, stagger: 0.05, ease: 'sine.out' }
+            );
+            
+            document.getElementById('btn-show-results').classList.add('hidden-force');
+
+            // 自動觸發抽籤
+            const animationTime = 800 + (players.length * 50);
+            setTimeout(() => {
+                executeDrawAll();
+            }, animationTime);
+        }
+
+        function executeDrawAll() {
+            if (isDrawing) return;
+            isDrawing = true;
+
+            const n1Els = document.querySelectorAll('.draw-n1');
+            const n2Els = document.querySelectorAll('.draw-n2');
+            const n3Els = document.querySelectorAll('.draw-n3');
+            
+            let ticks = 0;
+            const maxTicks = 45; 
+            
+            const interval = setInterval(() => {
+                for(let i=0; i<players.length; i++) {
+                    n1Els[i].innerText = (Math.floor(Math.random() * 100) + 1).toString().padStart(2, '0');
+                    n2Els[i].innerText = (Math.floor(Math.random() * 100) + 1).toString().padStart(2, '0');
+                    n3Els[i].innerText = (Math.floor(Math.random() * 100) + 1).toString().padStart(2, '0');
+                }
+                ticks++;
+                
+                if (ticks >= maxTicks) {
+                    clearInterval(interval);
+                    
+                    for(let i=0; i<players.length; i++) {
+                        const finalN1 = Math.floor(Math.random() * 100) + 1;
+                        const finalN2 = Math.floor(Math.random() * 100) + 1;
+                        const finalN3 = Math.floor(Math.random() * 100) + 1;
+                        
+                        // 加權邏輯：最小*3 + 中間*2 + 最大*1 / 6
+                        const sorted = [finalN1, finalN2, finalN3].sort((a, b) => a - b);
+                        const avg = (sorted[0] * 3 + sorted[1] * 2 + sorted[2] * 1) / 6;
+                        
+                        players[i].n1 = finalN1;
+                        players[i].n2 = finalN2;
+                        players[i].n3 = finalN3;
+                        players[i].avg = avg;
+
+                        n1Els[i].innerText = finalN1.toString().padStart(2, '0');
+                        n2Els[i].innerText = finalN2.toString().padStart(2, '0');
+                        n3Els[i].innerText = finalN3.toString().padStart(2, '0');
+                    }
+
+                    anime({
+                        targets: ['.draw-n1', '.draw-n2', '.draw-n3'],
+                        scale: [1.1, 1],
+                        color: ['#5D7052', '#2C2C24'], 
+                        duration: 1200,
+                        easing: 'easeOutSine',
+                        delay: anime.stagger(15) 
+                    });
+
+                    setTimeout(() => {
+                        isDrawing = false;
+                        const btnResult = document.getElementById('btn-show-results');
+                        btnResult.classList.remove('hidden-force');
+                        gsap.set(btnResult, { opacity: 1, scale: 1 }); // Ensure visibility
+                        gsap.fromTo(btnResult, 
+                            { opacity: 0, y: 10 }, 
+                            { opacity: 1, y: 0, duration: 0.6, ease: "sine.out" }
+                        );
+                    }, 800);
+                }
+            }, 50); 
+        }
+
+        function showResults() {
+            switchPhase('phase-draw', 'phase-result');
+
+            // 依照平均分數由小到大排序
+            players.sort((a, b) => a.avg - b.avg);
+
+            const tbody = document.getElementById('leaderboard-body');
+            tbody.innerHTML = '';
+
+            players.forEach((player, index) => {
+                const tr = document.createElement('tr');
+                const order = index + 1;
+                
+                tr.className = `transition-all duration-500 hover:bg-white/60 result-row group ${order === 1 ? 'bg-primary/5 rounded-[2rem]' : ''}`;
+                
+                const winnerBadge = order === 1 ? `
+                    <div class="absolute -left-3 top-1/2 -translate-y-1/2 w-8 h-8 winner-blob flex items-center justify-center transform -rotate-12">
+                        <iconify-icon icon="lucide:sun" class="w-4 h-4"></iconify-icon>
+                    </div>
+                ` : '';
+
+                tr.innerHTML = `
+                    <td class="py-5 px-6 text-center font-body font-bold text-sm ${order === 1 ? 'text-secondary' : 'text-muted-foreground'} relative rounded-l-[2rem]">
+                        ${winnerBadge}
+                        ${order}
+                    </td>
+                    <td class="py-5 px-6 text-xl font-heading font-semibold ${order === 1 ? 'text-secondary' : 'text-foreground'}">
+                        ${player.name}
+                    </td>
+                    <td class="py-5 px-6 text-center text-lg text-muted-foreground font-medium group-hover:text-foreground transition-colors">${player.n1}</td>
+                    <td class="py-5 px-6 text-center text-lg text-muted-foreground font-medium group-hover:text-foreground transition-colors">${player.n2}</td>
+                    <td class="py-5 px-6 text-center text-lg text-muted-foreground font-medium group-hover:text-foreground transition-colors">${player.n3}</td>
+                    <td class="py-5 px-6 text-center font-heading font-bold text-2xl ${order === 1 ? 'text-secondary' : 'text-primary'} rounded-r-[2rem]">
+                        ${player.avg.toFixed(2)}
+                    </td>
+                `;
+                
+                tbody.appendChild(tr);
+            });
+            
+            setTimeout(() => {
+                gsap.fromTo('.result-row', 
+                    { opacity: 0, x: -10 },
+                    { opacity: 1, x: 0, duration: 0.8, stagger: 0.1, ease: 'sine.out' }
+                );
+            }, 500);
+        }
+
+        // Reset System smoothly back to Phase 1
+        function resetSystem() {
+            players = [];
+            isDrawing = false;
+            
+            document.getElementById('participants-container').innerHTML = '';
+            document.getElementById('all-drawers-container').innerHTML = '';
+            document.getElementById('leaderboard-body').innerHTML = '';
+            document.getElementById('paste-area').value = '';
+            
+            switchPhase('phase-result', 'phase-init');
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>
